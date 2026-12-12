@@ -20,6 +20,7 @@ import java.text.DecimalFormatSymbols
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.Calendar
 
 import com.example.smartfinance.utils.NavigationUtils
 
@@ -40,6 +41,21 @@ class MainActivity : AppCompatActivity() {
         val tvAvailableBalance = findViewById<TextView>(R.id.tvAvailableBalance)
         val ivToggleBalance = findViewById<ImageView>(R.id.ivToggleBalance)
         val rvRecentTransactions = findViewById<RecyclerView>(R.id.rvRecentTransactions)
+
+        val tvCurrentMonth = findViewById<TextView>(R.id.tvCurrentMonth)
+        val currentMonth = Calendar.getInstance().get(Calendar.MONTH) + 1 // Calendar.MONTH tính từ 0 nên phải + 1
+        tvCurrentMonth.text = "📅 Tháng $currentMonth"
+
+        val tvBudgetTitle = findViewById<TextView>(R.id.tvBudgetTitle)
+        tvBudgetTitle.text = "Ngân sách tháng $currentMonth"
+
+        val currentUserId = intent.getIntExtra("USER_ID", 1)
+        val ivNotification = findViewById<View>(R.id.ivNotification)
+        ivNotification.setOnClickListener {
+            val intent = Intent(this, NotificationActivity::class.java)
+            intent.putExtra("USER_ID", currentUserId)
+            startActivity(intent)
+        }
 
         // Cấu hình RecyclerView
         adapter = TransactionAdapter(emptyList())
