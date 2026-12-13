@@ -37,6 +37,14 @@ class ProfileActivity : AppCompatActivity() {
 
         val prefs = getSharedPreferences("SmartFinancePrefs", Context.MODE_PRIVATE)
 
+        val currentUserId = intent.getIntExtra("USER_ID", 1)
+        val ivNotification = findViewById<View>(R.id.ivNotification)
+        ivNotification.setOnClickListener {
+            val intent = Intent(this, NotificationActivity::class.java)
+            intent.putExtra("USER_ID", currentUserId)
+            startActivity(intent)
+        }
+
         // Theme Mode
         val switchThemeMode = findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.switchThemeMode)
         val isDark = prefs.getBoolean("THEME_DARK", false)

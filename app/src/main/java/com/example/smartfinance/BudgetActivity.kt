@@ -1,5 +1,6 @@
 package com.example.smartfinance
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.widget.*
@@ -65,6 +66,14 @@ class BudgetActivity : AppCompatActivity() {
         findViewById<ImageView>(R.id.btnNextBudgetMonth).setOnClickListener {
             currentCalendar.add(Calendar.MONTH, 1)
             loadBudgetData()
+        }
+
+        val currentUserId = intent.getIntExtra("USER_ID", 1)
+        val ivNotification = findViewById<View>(R.id.ivNotification)
+        ivNotification.setOnClickListener {
+            val intent = Intent(this, NotificationActivity::class.java)
+            intent.putExtra("USER_ID", currentUserId)
+            startActivity(intent)
         }
     }
 

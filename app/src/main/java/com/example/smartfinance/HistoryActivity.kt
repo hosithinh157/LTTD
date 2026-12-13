@@ -50,6 +50,14 @@ class HistoryActivity : AppCompatActivity() {
         val filterIncome = findViewById<TextView>(R.id.filterIncome)
         val btnBackHistory = findViewById<View>(R.id.ivBackHistory)
 
+        val currentUserId = intent.getIntExtra("USER_ID", 1)
+        val ivNotification = findViewById<View>(R.id.ivNotification)
+        ivNotification.setOnClickListener {
+            val intent = Intent(this, NotificationActivity::class.java)
+            intent.putExtra("USER_ID", currentUserId)
+            startActivity(intent)
+        }
+
         groupAdapter = HistoryGroupAdapter(emptyList()) { selectedItem ->
             showTransactionDetailBottomSheet(selectedItem)
         }
