@@ -60,8 +60,11 @@
             android:textSize="14sp" />
 
         <ImageView
+            android:id="@+id/ivNotification"
             android:layout_width="24dp"
             android:layout_height="24dp"
+            android:clickable="true"
+            android:focusable="true"
             android:src="@android:drawable/ic_popup_reminder"
             app:tint="@color/text_primary" />
     </LinearLayout>
