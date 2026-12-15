@@ -155,4 +155,34 @@ interface SmartFinanceDao {
 
     @Update
     suspend fun updateUser(user: User)
+
+    // --- Các truy vấn phục vụ Sổ quỹ ví ---
+
+    @Query("""
+        SELECT t.transactionId, t.amount, t.type, t.note, t.transactionDate, t.transactionTime,
+               c.name AS categoryName, w.name AS walletName
+        FROM Transactions t
+        INNER JOIN Categories c ON t.categoryId = c.categoryId
+        INNER JOIN Wallets w ON t.walletId = w.walletId
+        WHERE t.userId = :userId
+        ORDER BY t.transactionDate DESC, t.transactionTime DESC, t.transactionId DESC
+    """)
+    suspend fun getTransactionsHistoryByUser(userId: Int): List<TransactionHistoryItem>
+
+    @Query("""
+        SELECT t.transactionId, t.amount, t.type, t.note, t.transactionDate, t.transactionTime,
+               c.name AS categoryName, w.name AS walletName
+        FROM Transactions t
+        INNER JOIN Categories c ON t.categoryId = c.categoryId
+        INNER JOIN Wallets w ON t.walletId = w.walletId
+        WHERE t.userId = :userId AND t.walletId = :walletId
+        ORDER BY t.transactionDate DESC, t.transactionTime DESC, t.transactionId DESC
+    """)
+    suspend fun getTransactionsHistoryByWallet(userId: Int, walletId: Int): List<TransactionHistoryItem>
+
+    @androidx.room.Transaction
+    suspend fun transferBetweenWallets(fromWalletId: Int, toWalletId: Int, amount: Double) {
+        updateWalletBalance(fromWalletId, -amount)
+        updateWalletBalance(toWalletId, amount)
+    }
 }

@@ -76,7 +76,13 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<View>(R.id.tvSeeAllTransactions).setOnClickListener {
             val intent = Intent(this, HistoryActivity::class.java)
-            intent.putExtra("USER_ID", currentUserId)
+            intent.putExtra("USER_ID", this.currentUserId)
+            startActivity(intent)
+        }
+
+        findViewById<View>(R.id.btnQuickWallets).setOnClickListener {
+            val intent = Intent(this, WalletActivity::class.java)
+            intent.putExtra("USER_ID", this.currentUserId)
             startActivity(intent)
         }
 

@@ -41,6 +41,7 @@
         <activity android:name=".BudgetActivity" android:exported="false" />
         <activity android:name=".ProfileActivity" android:exported="false" />
         <activity android:name=".NotificationActivity" android:exported="false" />
+        <activity android:name=".WalletActivity" android:exported="false" />
     </application>
 
 </manifest>
