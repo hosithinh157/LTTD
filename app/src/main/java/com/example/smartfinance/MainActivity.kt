@@ -79,6 +79,13 @@ class MainActivity : AppCompatActivity() {
             intent.putExtra("USER_ID", currentUserId)
             startActivity(intent)
         }
+
+        // Nút Đặt ngân sách trên Dashboard
+        findViewById<View>(R.id.btnQuickBudget).setOnClickListener {
+            val intent = Intent(this, BudgetActivity::class.java)
+            intent.putExtra("USER_ID", currentUserId)
+            startActivity(intent)
+        }
     }
 
     override fun onResume() {
