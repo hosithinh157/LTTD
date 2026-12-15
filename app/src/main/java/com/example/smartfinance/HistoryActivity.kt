@@ -50,11 +50,10 @@ class HistoryActivity : AppCompatActivity() {
         val filterIncome = findViewById<TextView>(R.id.filterIncome)
         val btnBackHistory = findViewById<View>(R.id.ivBackHistory)
 
-        val currentUserId = intent.getIntExtra("USER_ID", 1)
         val ivNotification = findViewById<View>(R.id.ivNotification)
         ivNotification.setOnClickListener {
             val intent = Intent(this, NotificationActivity::class.java)
-            intent.putExtra("USER_ID", currentUserId)
+            intent.putExtra("USER_ID", this.currentUserId)
             startActivity(intent)
         }
 
@@ -107,16 +106,31 @@ class HistoryActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        loadHistoryFromDb()
+        if (currentUserId == -1) {
+            val dao = AppDatabase.getInstance(this).smartFinanceDao()
+            lifecycleScope.launch(Dispatchers.IO) {
+                val user = dao.getFirstUser()
+                if (user != null) {
+                    currentUserId = user.userId
+                    withContext(Dispatchers.Main) {
+                        NavigationUtils.setupNavigation(this@HistoryActivity, currentUserId, "HISTORY")
+                        loadHistoryFromDb()
+                    }
+                }
+            }
+        } else {
+            loadHistoryFromDb()
+        }
     }
 
     private fun loadHistoryFromDb() {
+        if (currentUserId == -1) return
         val dao = AppDatabase.getInstance(this).smartFinanceDao()
         val tvTotalExpense = findViewById<TextView>(R.id.tvHistoryTotalExpense)
         val tvTotalIncome = findViewById<TextView>(R.id.tvHistoryTotalIncome)
 
         lifecycleScope.launch(Dispatchers.IO) {
-            val list = dao.getAllTransactionsHistory()
+            val list = dao.getTransactionsHistoryByUser(currentUserId)
             val totalExp = list.filter { it.type == "EXPENSE" }.sumOf { it.amount }
             val totalInc = list.filter { it.type == "INCOME" }.sumOf { it.amount }
 

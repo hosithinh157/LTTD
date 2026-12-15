@@ -49,11 +49,10 @@ class MainActivity : AppCompatActivity() {
         val tvBudgetTitle = findViewById<TextView>(R.id.tvBudgetTitle)
         tvBudgetTitle.text = "Ngân sách tháng $currentMonth"
 
-        val currentUserId = intent.getIntExtra("USER_ID", 1)
         val ivNotification = findViewById<View>(R.id.ivNotification)
         ivNotification.setOnClickListener {
             val intent = Intent(this, NotificationActivity::class.java)
-            intent.putExtra("USER_ID", currentUserId)
+            intent.putExtra("USER_ID", this.currentUserId)
             startActivity(intent)
         }
 
@@ -89,14 +88,14 @@ class MainActivity : AppCompatActivity() {
         // Nút Đặt ngân sách trên Dashboard
         findViewById<View>(R.id.btnQuickBudget).setOnClickListener {
             val intent = Intent(this, BudgetActivity::class.java)
-            intent.putExtra("USER_ID", currentUserId)
+            intent.putExtra("USER_ID", this.currentUserId)
             startActivity(intent)
         }
 
         // Nút Báo cáo trên Dashboard
         findViewById<View>(R.id.btnQuickReport).setOnClickListener {
             val intent = Intent(this, ReportActivity::class.java)
-            intent.putExtra("USER_ID", currentUserId)
+            intent.putExtra("USER_ID", this.currentUserId)
             startActivity(intent)
         }
     }
@@ -117,21 +116,46 @@ class MainActivity : AppCompatActivity() {
         val tvBudgetRemaining = findViewById<TextView>(R.id.tvBudgetRemaining)
 
         val dao = AppDatabase.getInstance(this).smartFinanceDao()
-        val loggedInUserId = intent.getIntExtra("USER_ID", -1)
         val targetMonth = SimpleDateFormat("yyyy-MM", Locale.getDefault()).format(Date())
 
         lifecycleScope.launch(Dispatchers.IO) {
-            val user = if (loggedInUserId != -1) dao.getUserById(loggedInUserId) else dao.getFirstUser()
-            val totalIncome = dao.getTotalByMonth("INCOME", targetMonth)
-            val totalExpense = dao.getTotalByMonth("EXPENSE", targetMonth)
-            val totalBudget = dao.getTotalBudgetByMonth(targetMonth).let { if (it > 0) it else 12000000.0 }
-            val recentList = dao.getRecentTransactionsWithCategory()
+            val user = if (this@MainActivity.currentUserId != -1) {
+                dao.getUserById(this@MainActivity.currentUserId)
+            } else {
+                dao.getFirstUser()
+            }
+            val resolvedUserId = user?.userId ?: -1
 
-            val availableBalance = totalIncome - totalExpense
+            val totalIncome = if (resolvedUserId != -1) {
+                dao.getTotalByMonthAndUser(resolvedUserId, "INCOME", targetMonth)
+            } else 0.0
+            val totalExpense = if (resolvedUserId != -1) {
+                dao.getTotalByMonthAndUser(resolvedUserId, "EXPENSE", targetMonth)
+            } else 0.0
+            val totalBudget = if (resolvedUserId != -1) {
+                dao.getTotalBudgetByMonthAndUser(resolvedUserId, targetMonth).let { if (it > 0) it else 12000000.0 }
+            } else 12000000.0
+            val recentList = if (resolvedUserId != -1) {
+                dao.getRecentTransactionsWithCategoryByUser(resolvedUserId)
+            } else emptyList()
+            val wallets = if (resolvedUserId != -1) {
+                dao.getWalletsByUser(resolvedUserId)
+            } else emptyList()
+
+            val availableBalance = if (wallets.isNotEmpty()) {
+                wallets.sumOf { it.balance }
+            } else {
+                totalIncome - totalExpense
+            }
             val remainingBudget = (totalBudget - totalExpense).coerceAtLeast(0.0)
             val budgetPercent = ((totalExpense / totalBudget) * 100).coerceIn(0.0, 100.0)
 
             withContext(Dispatchers.Main) {
+                if (resolvedUserId != -1 && this@MainActivity.currentUserId != resolvedUserId) {
+                    this@MainActivity.currentUserId = resolvedUserId
+                    NavigationUtils.setupNavigation(this@MainActivity, resolvedUserId, "HOME")
+                }
+
                 tvGreeting.text = "Chào ${user?.name ?: "Mai Anh"} 👋"
                 currentBalanceText = "${formatCurrency(availableBalance)} đ"
                 if (isBalanceVisible) {

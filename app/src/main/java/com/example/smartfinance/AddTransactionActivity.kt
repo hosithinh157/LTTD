@@ -33,7 +33,9 @@ import java.util.*
 class AddTransactionActivity : AppCompatActivity() {
 
     private var transactionType = "EXPENSE"
+    private var currentUserId = -1
     private var selectedCategoryName = "Ăn uống"
+    private var selectedWalletId: Int? = null
     private var selectedWalletName = "Tiền mặt"
     private var selectedDate = ""
     private var selectedTime = ""
@@ -129,6 +131,8 @@ class AddTransactionActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_add_transaction)
+
+        currentUserId = intent.getIntExtra("USER_ID", -1)
 
         val ivBack = findViewById<ImageView>(R.id.ivBackAdd)
         val tabExpense = findViewById<TextView>(R.id.tabExpense)
@@ -370,21 +374,77 @@ class AddTransactionActivity : AppCompatActivity() {
             startVoiceRecognition()
         }
 
-        // Chọn nguồn ví
-        val chipCash = findViewById<TextView>(R.id.chipWalletCash)
-        val chipBank = findViewById<TextView>(R.id.chipWalletBank)
-        val chipMomo = findViewById<TextView>(R.id.chipWalletMomo)
-        val walletChips = listOf(chipCash, chipBank, chipMomo)
+        // Chọn nguồn ví thật từ Room DB theo tài khoản đang đăng nhập
+        val dao = AppDatabase.getInstance(this).smartFinanceDao()
+        val layoutWalletChips = findViewById<LinearLayout>(R.id.layoutWalletChips)
+        val density = resources.displayMetrics.density
 
-        walletChips.forEach { chip ->
-            chip.setOnClickListener {
-                walletChips.forEach {
-                    it.setBackgroundResource(R.drawable.bg_pill_soft)
-                    it.setTextColor(Color.parseColor("#1E293B"))
+        fun renderWalletChips(wallets: List<Wallet>) {
+            layoutWalletChips.removeAllViews()
+            val items = if (wallets.isNotEmpty()) {
+                wallets
+            } else {
+                listOf(Wallet(walletId = 0, userId = currentUserId, name = "Tiền mặt", iconName = "ic_wallet", balance = 0.0))
+            }
+
+            if (selectedWalletId == null || items.none { it.walletId == selectedWalletId }) {
+                selectedWalletId = items.first().walletId.takeIf { it > 0 }
+                selectedWalletName = items.first().name
+            }
+
+            val chipViews = mutableListOf<TextView>()
+            val unselectedTextColor = ContextCompat.getColor(this, R.color.text_primary)
+
+            items.forEachIndexed { index, wallet ->
+                val isSelected = if (selectedWalletId != null) {
+                    wallet.walletId == selectedWalletId
+                } else {
+                    wallet.name.equals(selectedWalletName, ignoreCase = true)
                 }
-                chip.setBackgroundResource(R.drawable.bg_pill_income)
-                chip.setTextColor(Color.WHITE)
-                selectedWalletName = chip.text.toString()
+
+                val chip = TextView(this).apply {
+                    text = wallet.name
+                    textSize = 12f
+                    setTypeface(null, android.graphics.Typeface.BOLD)
+                    gravity = android.view.Gravity.CENTER
+                    setPadding((14 * density).toInt(), 0, (14 * density).toInt(), 0)
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        (36 * density).toInt()
+                    ).apply {
+                        if (index > 0) marginStart = (8 * density).toInt()
+                    }
+                    setBackgroundResource(if (isSelected) R.drawable.bg_pill_income else R.drawable.bg_pill_soft)
+                    setTextColor(if (isSelected) Color.WHITE else unselectedTextColor)
+
+                    setOnClickListener {
+                        chipViews.forEach { view ->
+                            view.setBackgroundResource(R.drawable.bg_pill_soft)
+                            view.setTextColor(unselectedTextColor)
+                        }
+                        setBackgroundResource(R.drawable.bg_pill_income)
+                        setTextColor(Color.WHITE)
+                        selectedWalletId = wallet.walletId.takeIf { it > 0 }
+                        selectedWalletName = wallet.name
+                    }
+                }
+                chipViews.add(chip)
+                layoutWalletChips.addView(chip)
+            }
+        }
+
+        lifecycleScope.launch(Dispatchers.IO) {
+            val user = if (currentUserId != -1) dao.getUserById(currentUserId) else dao.getFirstUser()
+            if (user != null) {
+                currentUserId = user.userId
+                val wallets = dao.getWalletsByUser(user.userId)
+                withContext(Dispatchers.Main) {
+                    renderWalletChips(wallets)
+                }
+            } else {
+                withContext(Dispatchers.Main) {
+                    renderWalletChips(emptyList())
+                }
             }
         }
 
@@ -400,7 +460,6 @@ class AddTransactionActivity : AppCompatActivity() {
         }
 
         // Lưu giao dịch
-        val dao = AppDatabase.getInstance(this).smartFinanceDao()
         btnSave.setOnClickListener {
             val amount = edtAmount.text.toString().toDoubleOrNull() ?: 0.0
             if (amount <= 0) {
@@ -410,11 +469,13 @@ class AddTransactionActivity : AppCompatActivity() {
             val note = edtNote.text.toString().trim().ifEmpty { selectedCategoryName }
 
             lifecycleScope.launch(Dispatchers.IO) {
-                val user = dao.getFirstUser() ?: return@launch
-                val userId = user.userId
+                val user = if (currentUserId != -1) dao.getUserById(currentUserId) else dao.getFirstUser()
+                val resolvedUser = user ?: return@launch
+                val userId = resolvedUser.userId
 
                 val wallets = dao.getWalletsByUser(userId)
-                val wallet = wallets.find { it.name.equals(selectedWalletName, ignoreCase = true) }
+                val wallet = selectedWalletId?.let { id -> wallets.find { it.walletId == id } }
+                    ?: wallets.find { it.name.equals(selectedWalletName, ignoreCase = true) }
                 val walletId = wallet?.walletId ?: dao.insertWallet(
                     Wallet(userId = userId, name = selectedWalletName, iconName = "ic_wallet", balance = 0.0)
                 ).toInt()

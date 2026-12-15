@@ -185,4 +185,19 @@ interface SmartFinanceDao {
         updateWalletBalance(fromWalletId, -amount)
         updateWalletBalance(toWalletId, amount)
     }
+
+    // --- Các truy vấn cô lập dữ liệu Dashboard theo từng tài khoản ---
+
+    @Query("SELECT IFNULL(SUM(limitAmount), 0.0) FROM Budgets WHERE userId = :userId AND month = :month")
+    suspend fun getTotalBudgetByMonthAndUser(userId: Int, month: String): Double
+
+    @Query("""
+        SELECT t.transactionId, t.amount, t.type, t.note, t.transactionDate, t.transactionTime, c.name AS categoryName
+        FROM Transactions t
+        INNER JOIN Categories c ON t.categoryId = c.categoryId
+        WHERE t.userId = :userId
+        ORDER BY t.transactionDate DESC, t.transactionTime DESC, t.transactionId DESC
+        LIMIT 10
+    """)
+    suspend fun getRecentTransactionsWithCategoryByUser(userId: Int): List<TransactionWithCategory>
 }

@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
-import java.io.OutputStreamWriter
+import com.example.smartfinance.utils.CsvExportHelper
 import java.util.Calendar
 
 class ProfileActivity : AppCompatActivity() {
@@ -37,11 +37,11 @@ class ProfileActivity : AppCompatActivity() {
 
         val prefs = getSharedPreferences("SmartFinancePrefs", Context.MODE_PRIVATE)
 
-        val currentUserId = intent.getIntExtra("USER_ID", 1)
         val ivNotification = findViewById<View>(R.id.ivNotification)
         ivNotification.setOnClickListener {
+            val targetUserId = if (this.currentUserId != -1) this.currentUserId else 1
             val intent = Intent(this, NotificationActivity::class.java)
-            intent.putExtra("USER_ID", currentUserId)
+            intent.putExtra("USER_ID", targetUserId)
             startActivity(intent)
         }
 
@@ -174,14 +174,17 @@ class ProfileActivity : AppCompatActivity() {
     }
 
     private fun loadUserProfile() {
-        if (currentUserId == -1) return
         lifecycleScope.launch(Dispatchers.IO) {
             val dao = AppDatabase.getInstance(this@ProfileActivity).smartFinanceDao()
-            currentUser = dao.getUserById(currentUserId)
+            val user = if (currentUserId != -1) dao.getUserById(currentUserId) else dao.getFirstUser()
+            currentUser = user
+            if (user != null) {
+                currentUserId = user.userId
+            }
             withContext(Dispatchers.Main) {
-                currentUser?.let { user ->
-                    findViewById<TextView>(R.id.tvProfileName).text = user.name
-                    findViewById<TextView>(R.id.tvProfileEmail).text = user.email
+                currentUser?.let { loadedUser ->
+                    findViewById<TextView>(R.id.tvProfileName).text = loadedUser.name
+                    findViewById<TextView>(R.id.tvProfileEmail).text = loadedUser.email
                 }
             }
         }
@@ -232,9 +235,16 @@ class ProfileActivity : AppCompatActivity() {
         lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val dao = AppDatabase.getInstance(this@ProfileActivity).smartFinanceDao()
-                // Cần thêm where userId vào truy vấn này trong môi trường production, 
-                // nhưng tạm thời dùng getAllTransactionsHistory để lấy dữ liệu chung của account
-                val transactions = dao.getAllTransactionsHistory()
+                val resolvedUserId = if (currentUserId != -1) {
+                    currentUserId
+                } else {
+                    dao.getFirstUser()?.userId ?: -1
+                }
+                val transactions = if (resolvedUserId != -1) {
+                    dao.getTransactionsHistoryByUser(resolvedUserId)
+                } else {
+                    emptyList()
+                }
                 
                 val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
                 if (!downloadsDir.exists()) downloadsDir.mkdirs()
@@ -243,16 +253,10 @@ class ProfileActivity : AppCompatActivity() {
                 val file = File(downloadsDir, "SmartFinance_SaoKe_$timestamp.csv")
                 
                 FileOutputStream(file).use { fos ->
-                    OutputStreamWriter(fos, "UTF-8").use { writer ->
-                        // Add BOM for Excel UTF-8 compatibility
+                    java.io.OutputStreamWriter(fos, "UTF-8").use { writer ->
+                        // Thêm BOM để Excel đọc chuẩn UTF-8 tiếng Việt
                         writer.write("\uFEFF")
-                        writer.write("Mã GD,Ngày,Giờ,Loại,Danh mục,Ví,Số tiền,Ghi chú\n")
-                        
-                        transactions.forEach { t ->
-                            val typeStr = if (t.type == "EXPENSE") "Chi tiêu" else "Thu tiền"
-                            // Bao quanh note và category bằng dấu nháy kép để tránh lỗi dấu phẩy trong nội dung
-                            writer.write("${t.transactionId},${t.transactionDate},${t.transactionTime},$typeStr,\"${t.categoryName}\",\"${t.walletName}\",${t.amount},\"${t.note}\"\n")
-                        }
+                        writer.write(CsvExportHelper.buildTransactionsCsv(transactions))
                     }
                 }
                 
