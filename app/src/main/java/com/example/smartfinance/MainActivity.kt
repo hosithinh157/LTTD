@@ -86,6 +86,13 @@ class MainActivity : AppCompatActivity() {
             intent.putExtra("USER_ID", currentUserId)
             startActivity(intent)
         }
+
+        // Nút Báo cáo trên Dashboard
+        findViewById<View>(R.id.btnQuickReport).setOnClickListener {
+            val intent = Intent(this, ReportActivity::class.java)
+            intent.putExtra("USER_ID", currentUserId)
+            startActivity(intent)
+        }
     }
 
     override fun onResume() {
